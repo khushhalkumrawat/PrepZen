@@ -2,104 +2,122 @@
 import { getToken } from "./auth";
 
 export interface DPPProgressData {
-answered: Record<number, string>;
-correct: number[];
+  answered: Record<number, string>;
+  correct: number[];
 }
 
 interface DPPResponse {
-success: boolean;
-progress?: DPPProgressData;
-message?: string;
+  success: boolean;
+  progress?: DPPProgressData;
+  message?: string;
 }
 
 const EMPTY_PROGRESS: DPPProgressData = {
-answered: {},
-correct: [],
+  answered: {},
+  correct: [],
 };
+
+const STORAGE_KEY = "jee-compass-dpp-progress";
 
 const FRIENDLY_ERROR = "Something went wrong. Please try again.";
 
+// Local storage helpers for logged-out users
+function getLocalProgress(): DPPProgressData {
+  try {
+    const stored = localStorage.getItem(STORAGE_KEY);
+
+    if (!stored) {
+      return EMPTY_PROGRESS;
+    }
+
+    const progress = JSON.parse(stored) as DPPProgressData;
+
+    return {
+      answered: progress.answered ?? {},
+      correct: progress.correct ?? [],
+    };
+  } catch (error) {
+    console.error("Unable to read local DPP progress:", error);
+    return EMPTY_PROGRESS;
+  }
+}
+
+function saveLocalProgress(progress: DPPProgressData): void {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(progress));
+}
+
 async function readResponse(response: Response): Promise<DPPResponse> {
-const contentType = response.headers.get("content-type") || "";
+  const contentType = response.headers.get("content-type") || "";
 
-if (!contentType.includes("application/json")) {
-console.error("DPP API returned a non-JSON response.");
-throw new Error(FRIENDLY_ERROR);
-}
+  if (!contentType.includes("application/json")) {
+    throw new Error(FRIENDLY_ERROR);
+  }
 
-let data: DPPResponse;
+  const data = (await response.json()) as DPPResponse;
 
-try {
-data = (await response.json()) as DPPResponse;
-} catch (error) {
-console.error("Failed to parse DPP API response:", error);
-throw new Error(FRIENDLY_ERROR);
-}
+  if (!response.ok || !data.success) {
+    throw new Error(FRIENDLY_ERROR);
+  }
 
-if (!response.ok || !data.success) {
-console.error("DPP API request failed with status:", response.status);
-throw new Error(FRIENDLY_ERROR);
-}
-
-return data;
+  return data;
 }
 
 function getAuthHeaders(): HeadersInit {
-const token = getToken();
+  const token = getToken();
 
-if (!token) {
-throw new Error("Please log in again to access your progress.");
-}
+  if (!token) {
+    throw new Error("Please log in again to access your progress.");
+  }
 
-return {
-Authorization: `Bearer ${token}`,
-};
+  return {
+    Authorization: `Bearer ${token}`,
+  };
 }
 
 export async function fetchDPPProgress(): Promise<DPPProgressData> {
-try {
-const response = await fetch(`${API_BASE_URL}/dpp-progress`, {
-headers: getAuthHeaders(),
-});
+  // Logged-out users use browser storage.
+  if (!getToken()) {
+    return getLocalProgress();
+  }
 
-const data = await readResponse(response);
-return data.progress ?? EMPTY_PROGRESS;
+  // Logged-in users use the backend.
+  try {
+    const response = await fetch(`${API_BASE_URL}/dpp-progress`, {
+      headers: getAuthHeaders(),
+    });
 
-} catch (error) {
-console.error("Unable to fetch DPP progress:", error);
+    const data = await readResponse(response);
 
-if (error instanceof Error && error.message.startsWith("Please log in")) {
-  throw error;
-}
-
-throw new Error(FRIENDLY_ERROR);
-
-}
+    return data.progress ?? EMPTY_PROGRESS;
+  } catch (error) {
+    console.error("Unable to fetch DPP progress:", error);
+    throw new Error(FRIENDLY_ERROR);
+  }
 }
 
 export async function saveDPPProgress(
-progress: DPPProgressData,
+  progress: DPPProgressData,
 ): Promise<void> {
-try {
-const response = await fetch(`${API_BASE_URL}/dpp-progress`, {
-method: "PUT",
-headers: {
-...getAuthHeaders(),
-"Content-Type": "application/json",
-},
-body: JSON.stringify(progress),
-});
+  // Logged-out users save progress locally.
+  if (!getToken()) {
+    saveLocalProgress(progress);
+    return;
+  }
 
-await readResponse(response);
+  // Logged-in users save progress to the backend.
+  try {
+    const response = await fetch(`${API_BASE_URL}/dpp-progress`, {
+      method: "PUT",
+      headers: {
+        ...getAuthHeaders(),
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(progress),
+    });
 
-} catch (error) {
-console.error("Unable to save DPP progress:", error);
-
-if (error instanceof Error && error.message.startsWith("Please log in")) {
-  throw error;
-}
-
-throw new Error(FRIENDLY_ERROR);
-
-}
+    await readResponse(response);
+  } catch (error) {
+    console.error("Unable to save DPP progress:", error);
+    throw new Error(FRIENDLY_ERROR);
+  }
 }

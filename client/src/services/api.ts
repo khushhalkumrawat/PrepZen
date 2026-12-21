@@ -1,4 +1,3 @@
-import { getToken } from "./auth";
 import { API_BASE_URL } from "./config";
 
 export type ChatRole = "user" | "assistant";
@@ -22,12 +21,6 @@ interface AskDoubtResponse {
 }
 
 export async function askDoubt(payload: AskDoubtPayload): Promise<string> {
-  const token = getToken();
-
-  if (!token) {
-    throw new Error("Please log in to use the AI Doubt Solver.");
-  }
-
   let response: Response;
 
   try {
@@ -35,7 +28,6 @@ export async function askDoubt(payload: AskDoubtPayload): Promise<string> {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(payload),
       signal: AbortSignal.timeout(60000),
@@ -58,10 +50,6 @@ export async function askDoubt(payload: AskDoubtPayload): Promise<string> {
     throw new Error(
       "The AI server returned an invalid response. Please try again.",
     );
-  }
-
-  if (response.status === 401) {
-    throw new Error("Your session has expired. Please log in again.");
   }
 
   if (response.status === 429) {
