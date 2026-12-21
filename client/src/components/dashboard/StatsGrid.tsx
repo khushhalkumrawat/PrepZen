@@ -2,7 +2,6 @@ import { useEffect, useState } from "react";
 import StatCard from "../ui/StatCard";
 import { dashboardStats } from "../../data/dashboard";
 import { getTestHistory } from "../../services/testResults";
-import { fetchDPPProgress } from "../../services/dppProgress";
 import type { TestResult } from "../../types/test";
 import { getStudyStreak } from "../../services/studyActivity";
 
@@ -15,9 +14,8 @@ export default function StatsGrid() {
 
     async function loadStats() {
       try {
-        const [testResponse, dppProgress, studyStreak] = await Promise.all([
+        const [testResponse, studyStreak] = await Promise.all([
           getTestHistory(),
-          fetchDPPProgress(),
           getStudyStreak(),
         ]);
 
@@ -31,32 +29,21 @@ export default function StatsGrid() {
               ? testResponse.data
               : [];
 
-        const mockQuestionsAttempted = results.reduce(
+        const questionsSolved = results.reduce(
           (sum, result) => sum + (Number(result.attempted) || 0),
           0,
         );
 
-        const dppQuestionsAttempted = Object.keys(
-          dppProgress.answered ?? {},
-        ).length;
-
-        const questionsSolved = mockQuestionsAttempted + dppQuestionsAttempted;
-
-        const mockCorrect = results.reduce(
+        const totalCorrect = results.reduce(
           (sum, result) => sum + (Number(result.correct) || 0),
           0,
         );
 
-        const dppCorrect = (dppProgress.correct ?? []).length;
-
-        const totalCorrect = mockCorrect + dppCorrect;
-
-        const totalAttempted = mockQuestionsAttempted + dppQuestionsAttempted;
-
         const accuracy =
-          totalAttempted > 0
-            ? `${Math.round((totalCorrect / totalAttempted) * 100)}%`
+          questionsSolved > 0
+            ? `${Math.round((totalCorrect / questionsSolved) * 100)}%`
             : "—";
+
         setStats(
           dashboardStats.map((stat) => {
             switch (stat.label) {
@@ -64,7 +51,7 @@ export default function StatsGrid() {
                 return {
                   ...stat,
                   value: String(questionsSolved),
-                  note: "DPP + mock-test questions attempted",
+                  note: "Questions attempted in mock tests",
                 };
 
               case "Study Streak":
@@ -88,7 +75,7 @@ export default function StatsGrid() {
                 return {
                   ...stat,
                   value: accuracy,
-                  note: "Across DPP + mock-test questions",
+                  note: "Accuracy across mock tests",
                 };
 
               default:
