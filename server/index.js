@@ -120,7 +120,7 @@ app.get("/api/db-health", (req, res) => {
 });
 
 // AI Doubt Solver — Groq API
-app.post("/api/doubts/ask", aiLimiter, authenticateToken, async (req, res) => {
+app.post("/api/doubts/ask", aiLimiter, async (req, res) => {
   try {
     const { question, subject, topic, history } = req.body;
 

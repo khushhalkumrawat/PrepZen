@@ -20,40 +20,91 @@ export default function App() {
   return (
     <BrowserRouter>
       <Routes>
+        {/* Authentication pages */}
         <Route path="/login" element={<AuthPage />} />
+
         <Route
           path="/register"
           element={<Navigate to="/login?mode=register" replace />}
         />
 
-        <Route
-          element={
-            <ProtectedRoute>
-              <MainLayout />
-            </ProtectedRoute>
-          }
-        >
+        {/* Main website - Public access */}
+        <Route element={<MainLayout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/materials" element={<StudyMaterial />} />
           <Route path="/dpp" element={<DailyPractice />} />
           <Route path="/doubts" element={<DoubtSolver />} />
-          <Route path="/tests" element={<MockTests />} />
-          <Route path="/tests/:attemptId" element={<TestAttempt />} />
-          <Route path="/results/:attemptId" element={<TestResult />} />
-          <Route path="/analysis" element={<PerformanceAnalysis />} />
           <Route path="/study-plan" element={<StudyPlanPage />} />
-          <Route path="/test-history" element={<TestHistory />} />
-          <Route path="/results/:attemptId/review" element={<TestReview />} />
+
+          {/* Login required */}
+          <Route
+            path="/tests"
+            element={
+              <ProtectedRoute>
+                <MockTests />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/tests/:attemptId"
+            element={
+              <ProtectedRoute>
+                <TestAttempt />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/results/:attemptId"
+            element={
+              <ProtectedRoute>
+                <TestResult />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/results/:attemptId/review"
+            element={
+              <ProtectedRoute>
+                <TestReview />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/analysis"
+            element={
+              <ProtectedRoute>
+                <PerformanceAnalysis />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/test-history"
+            element={
+              <ProtectedRoute>
+                <TestHistory />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* Admin only */}
           <Route
             path="/admin/questions"
             element={
-              getStudent()?.role === "admin" ? (
-                <AdminQuestions />
-              ) : (
-                <Navigate to="/" replace />
-              )
+              <ProtectedRoute>
+                {getStudent()?.role === "admin" ? (
+                  <AdminQuestions />
+                ) : (
+                  <Navigate to="/" replace />
+                )}
+              </ProtectedRoute>
             }
           />
+
           <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
       </Routes>
