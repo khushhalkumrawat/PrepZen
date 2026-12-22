@@ -23,11 +23,3 @@ color: string
 bg: string
 label: string
 }
-
-export interface DashboardStat {
-label: string
-value: string
-note: string
-icon: LucideIcon
-color: string
-}

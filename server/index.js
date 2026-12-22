@@ -10,7 +10,6 @@ const mongoose = require("mongoose");
 const testResultsRouter = require("./routes/testResults");
 const { router: authRouter, authenticateToken } = require("./routes/auth");
 const questionsRouter = require("./routes/questions");
-const studyActivityRoutes = require("./routes/studyActivity");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -95,8 +94,6 @@ app.use("/api/test-results", testResultsRouter);
 app.use("/api/auth", authLimiter, authRouter);
 
 app.use("/api/questions", questionsRouter);
-
-app.use("/api/study-activity", studyActivityRoutes);
 
 // Health check
 app.get("/api/health", (req, res) => {
@@ -339,3 +336,4 @@ app.listen(PORT, () => {
 
   connectMongoDB();
 });
+

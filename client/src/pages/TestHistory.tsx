@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { getTestHistory } from "../services/testResults";
+import { getTestHistorySummary } from "../services/testResults";
 
 interface TestResult {
   testId: string;
@@ -21,7 +21,7 @@ export default function TestHistory() {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    getTestHistory()
+    getTestHistorySummary()
       .then((data) => {
         setResults(data.results ?? []);
       })

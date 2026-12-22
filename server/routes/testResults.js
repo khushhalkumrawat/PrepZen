@@ -1,7 +1,6 @@
 const express = require("express");
 const mongoose = require("mongoose");
 const TestResult = require("../models/TestResult");
-const { recordStudyActivity } = require("../utils/studyActivity");
 const { authenticateToken } = require("./auth");
 
 const router = express.Router();
@@ -187,15 +186,6 @@ router.post("/", async (req, res) => {
       mistakeTypes: mistakeTypes || {},
     });
 
-    try {
-      await recordStudyActivity(req.studentId);
-    } catch (activityError) {
-      console.error(
-        "Failed to record mock-test activity:",
-        activityError.message,
-      );
-    }
-
     return res.status(201).json({
       success: true,
       result,
@@ -220,11 +210,23 @@ router.post("/", async (req, res) => {
 // Get only the authenticated student's history.
 router.get("/", async (req, res) => {
   try {
-    const results = await TestResult.find({
+    const query = TestResult.find({
       studentId: req.studentId,
-    })
-      .sort({ createdAt: -1 })
-      .limit(100);
+    }).sort({ createdAt: -1 }).limit(100);
+
+    // Summary mode: exclude large answer arrays.
+    if (req.query.summary === "true") {
+      const results = await query
+        .select(
+          "testId totalQuestions attempted correct incorrect unanswered score maxScore timeTakenSeconds createdAt -_id"
+        )
+        .lean();
+
+      return res.json({ success: true, results });
+    }
+
+    // Default mode: retain complete results for analysis.
+    const results = await query;
 
     return res.json({ success: true, results });
   } catch (error) {

@@ -47,4 +47,12 @@ testResultSchema.index(
   }
 );
 
+testResultSchema.index({ studentId: 1, createdAt: -1 });
+
+// Automatically delete mock test results after 24 hours.
+testResultSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: 86400 }
+);
+
 module.exports = mongoose.model("TestResult", testResultSchema);

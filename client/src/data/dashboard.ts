@@ -5,14 +5,11 @@ import {
   Clock3,
   FileText,
   LayoutDashboard,
-  Target,
-  Flame,
   History,
   ListTodo,
 } from "lucide-react";
 
 import type {
-  DashboardStat,
   Module,
   NavigationItem,
   StudyTask,
@@ -80,38 +77,7 @@ export const modules: Module[] = [
     label: "VIEW ANALYSIS",
   },
 ];
-
-export const dashboardStats: DashboardStat[] = [
-  {
-    label: "Questions Solved",
-    value: "0",
-    note: "Start your first practice",
-    icon: Target,
-    color: "#818cf8",
-  },
-  {
-    label: "Study Streak",
-    value: "0 days",
-    note: "Build your daily habit",
-    icon: Flame,
-    color: "#fb923c",
-  },
-  {
-    label: "Mock Tests",
-    value: "0",
-    note: "Your first test awaits",
-    icon: Clock3,
-    color: "#34d399",
-  },
-  {
-    label: "Accuracy",
-    value: "—",
-    note: "Appears after practice",
-    icon: ChartNoAxesCombined,
-    color: "#c084fc",
-  },
-];
-
+  
 export const initialStudyTasks: StudyTask[] = [
   {
     id: 1,

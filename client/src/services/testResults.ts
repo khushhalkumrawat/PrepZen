@@ -65,6 +65,10 @@ export async function getTestHistory() {
   return authenticatedRequest(API_URL);
 }
 
+export async function getTestHistorySummary() {
+  return authenticatedRequest(`${API_URL}?summary=true`);
+}
+
 export async function updateMistakeTypes(
   testId: string,
   mistakeTypes: Record<string, string>,
