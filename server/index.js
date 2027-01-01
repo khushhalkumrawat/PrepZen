@@ -58,6 +58,18 @@ const aiLimiter = rateLimit({
 // MongoDB connection
 let mongoConnectionPromise = null;
 
+mongoose.connection.on("disconnected", () => {
+  console.error("MongoDB connection lost.");
+});
+
+mongoose.connection.on("reconnected", () => {
+  console.log("MongoDB connection restored.");
+});
+
+mongoose.connection.on("error", (error) => {
+  console.error("MongoDB connection error:", error.message);
+});
+
 async function connectMongoDB() {
   if (!process.env.MONGODB_URI) {
     console.error("MONGODB_URI is missing from server/.env");
@@ -66,6 +78,10 @@ async function connectMongoDB() {
 
   try {
     mongoConnectionPromise = mongoose.connect(process.env.MONGODB_URI, {
+      maxPoolSize: 10,
+      minPoolSize: 1,
+      maxIdleTimeMS: 30000,
+      connectTimeoutMS: 10000,
       serverSelectionTimeoutMS: 10000,
     });
 
@@ -251,11 +267,13 @@ TEACHING INSTRUCTIONS:
           signal: controller.signal,
         },
       );
+
+      data = await response.json().catch(() => ({}));
     } finally {
       clearTimeout(timeout);
     }
 
-    const data = await response.json().catch(() => ({}));
+    const data = await response.json();
 
     if (!response.ok) {
       console.error(
@@ -336,4 +354,3 @@ app.listen(PORT, () => {
 
   connectMongoDB();
 });
-

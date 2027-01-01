@@ -5,36 +5,10 @@ const { authenticateToken } = require("./auth");
 
 const router = express.Router();
 
-const ALLOWED_MISTAKE_TYPES = new Set([
-  "Conceptual Error",
-  "Calculation Error",
-  "Careless Error",
-  "Guessed Answer",
-]);
-
 router.use(authenticateToken);
 
 function isNonNegativeInteger(value) {
   return Number.isSafeInteger(value) && value >= 0;
-}
-
-function validateMistakeTypes(mistakeTypes) {
-  if (mistakeTypes === undefined) return true;
-
-  if (
-    typeof mistakeTypes !== "object" ||
-    mistakeTypes === null ||
-    Array.isArray(mistakeTypes)
-  ) {
-    return false;
-  }
-
-  return Object.entries(mistakeTypes).every(
-    ([questionId, type]) =>
-      questionId.trim().length > 0 &&
-      typeof type === "string" &&
-      ALLOWED_MISTAKE_TYPES.has(type),
-  );
 }
 
 function validateTestResult(body) {
@@ -49,7 +23,6 @@ function validateTestResult(body) {
     maxScore,
     timeTakenSeconds,
     answers,
-    mistakeTypes,
   } = body;
 
   if (typeof testId !== "string" || !testId.trim() || testId.length > 150) {
@@ -121,20 +94,6 @@ function validateTestResult(body) {
       return "Invalid review marker.";
     }
   }
-
-  if (!validateMistakeTypes(mistakeTypes)) {
-    return "Invalid mistake classifications.";
-  }
-
-  const answerIds = new Set(answers.map((answer) => answer.questionId));
-
-  if (
-    mistakeTypes &&
-    Object.keys(mistakeTypes).some((questionId) => !answerIds.has(questionId))
-  ) {
-    return "Mistake classifications must reference questions in this test.";
-  }
-
   return null;
 }
 
@@ -168,7 +127,6 @@ router.post("/", async (req, res) => {
       maxScore,
       timeTakenSeconds,
       answers,
-      mistakeTypes,
     } = req.body;
 
     const result = await TestResult.create({
@@ -183,12 +141,10 @@ router.post("/", async (req, res) => {
       maxScore,
       timeTakenSeconds,
       answers,
-      mistakeTypes: mistakeTypes || {},
     });
 
     return res.status(201).json({
       success: true,
-      result,
     });
   } catch (error) {
     if (error.code === 11000) {
@@ -212,13 +168,15 @@ router.get("/", async (req, res) => {
   try {
     const query = TestResult.find({
       studentId: req.studentId,
-    }).sort({ createdAt: -1 }).limit(100);
+    })
+      .sort({ createdAt: -1 })
+      .limit(100);
 
     // Summary mode: exclude large answer arrays.
     if (req.query.summary === "true") {
       const results = await query
         .select(
-          "testId totalQuestions attempted correct incorrect unanswered score maxScore timeTakenSeconds createdAt -_id"
+          "testId totalQuestions attempted correct incorrect unanswered score maxScore timeTakenSeconds createdAt -_id",
         )
         .lean();
 
@@ -226,7 +184,11 @@ router.get("/", async (req, res) => {
     }
 
     // Default mode: retain complete results for analysis.
-    const results = await query;
+    const results = await query
+      .select(
+        "testId score maxScore createdAt answers.questionId answers.answer answers.markedForReview -_id",
+      )
+      .lean();
 
     return res.json({ success: true, results });
   } catch (error) {
@@ -245,7 +207,11 @@ router.get("/:testId", async (req, res) => {
     const result = await TestResult.findOne({
       studentId: req.studentId,
       testId: req.params.testId,
-    });
+    })
+      .select(
+        "testId totalQuestions attempted correct incorrect unanswered score maxScore timeTakenSeconds answers -_id",
+      )
+      .lean();
 
     if (!result) {
       return res.status(404).json({
@@ -261,61 +227,6 @@ router.get("/:testId", async (req, res) => {
     return res.status(500).json({
       success: false,
       message: "Failed to fetch results",
-    });
-  }
-});
-
-// Update mistake classifications for the authenticated student's test.
-router.patch("/:testId/mistakes", async (req, res) => {
-  try {
-    const { mistakeTypes } = req.body;
-
-    if (!validateMistakeTypes(mistakeTypes)) {
-      return res.status(400).json({
-        success: false,
-        message: "Invalid mistake classifications.",
-      });
-    }
-
-    const result = await TestResult.findOne({
-      studentId: req.studentId,
-      testId: req.params.testId,
-    });
-
-    if (!result) {
-      return res.status(404).json({
-        success: false,
-        message: "Result not found",
-      });
-    }
-
-    const answerIds = new Set(
-      result.answers.map((answer) => answer.questionId),
-    );
-
-    if (
-      Object.keys(mistakeTypes).some((questionId) => !answerIds.has(questionId))
-    ) {
-      return res.status(400).json({
-        success: false,
-        message:
-          "Mistake classifications must reference questions in this test.",
-      });
-    }
-
-    result.mistakeTypes = mistakeTypes;
-    await result.save();
-
-    return res.json({
-      success: true,
-      result,
-    });
-  } catch (error) {
-    console.error("Update mistakes error:", error.message);
-
-    return res.status(500).json({
-      success: false,
-      message: "Failed to save mistake classifications",
     });
   }
 });

@@ -4,6 +4,34 @@ import { API_BASE_URL } from "./config";
 
 const API_URL = `${API_BASE_URL}/test-results`;
 
+const inFlightGetRequests = new Map<string, Promise<any>>();
+
+function deduplicatedGet(url: string) {
+  const token = getToken();
+
+  if (!token) {
+    return authenticatedRequest(url);
+  }
+
+  const key = `${token}:${url}`;
+  const existingRequest = inFlightGetRequests.get(key);
+
+  if (existingRequest) {
+    return existingRequest;
+  }
+
+  const request = authenticatedRequest(url);
+  inFlightGetRequests.set(key, request);
+
+  request.finally(() => {
+    if (inFlightGetRequests.get(key) === request) {
+      inFlightGetRequests.delete(key);
+    }
+  }).catch(() => {});
+
+  return request;
+}
+
 async function authenticatedRequest(
   url: string,
   options: RequestInit = {},
@@ -16,18 +44,23 @@ async function authenticatedRequest(
 
   let response: Response;
 
-  try {
+    try {
     response = await fetch(url, {
       ...options,
+      signal: options.signal ?? AbortSignal.timeout(15000),
       headers: {
         ...options.headers,
         Authorization: `Bearer ${token}`,
       },
     });
-  } catch {
-    throw new Error(
-      "Cannot connect to the server. Check your backend connection.",
-    );
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "TimeoutError") {
+      console.error("Test Results API Timeout:", { url, error });
+      throw new Error("Request timed out. Please try again.");
+    }
+
+    console.error("Test Results API Network Error:", { url, error });
+    throw new Error("Something went wrong. Please try again in a moment.");
   }
 
   const data = await response.json().catch(() => null);
@@ -56,31 +89,16 @@ export async function saveTestResult(result: TestResult) {
 }
 
 export async function getTestResult(testId: string) {
-  return authenticatedRequest(
+  return deduplicatedGet(
     `${API_URL}/${encodeURIComponent(testId)}`,
   );
 }
 
 export async function getTestHistory() {
-  return authenticatedRequest(API_URL);
+  return deduplicatedGet(API_URL);
 }
 
 export async function getTestHistorySummary() {
-  return authenticatedRequest(`${API_URL}?summary=true`);
+  return deduplicatedGet(`${API_URL}?summary=true`);
 }
 
-export async function updateMistakeTypes(
-  testId: string,
-  mistakeTypes: Record<string, string>,
-) {
-  return authenticatedRequest(
-    `${API_URL}/${encodeURIComponent(testId)}/mistakes`,
-    {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ mistakeTypes }),
-    },
-  );
-}

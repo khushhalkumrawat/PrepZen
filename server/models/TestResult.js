@@ -6,7 +6,6 @@ const testResultSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
       required: true,
-      index: true,
     },
     testId: {
       type: String,
@@ -28,11 +27,6 @@ const testResultSchema = new mongoose.Schema(
         markedForReview: Boolean,
       },
     ],
-    mistakeTypes: {
-      type: Map,
-      of: String,
-      default: {},
-    },
   },
   { timestamps: true }
 );
