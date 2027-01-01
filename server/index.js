@@ -3,7 +3,7 @@ require("dotenv").config({
 });
 
 const rateLimit = require("express-rate-limit");
-
+const helmet = require("helmet");
 const express = require("express");
 const cors = require("cors");
 const mongoose = require("mongoose");
@@ -12,6 +12,8 @@ const { router: authRouter, authenticateToken } = require("./routes/auth");
 const questionsRouter = require("./routes/questions");
 
 const app = express();
+// Apply HTTP security headers.
+app.use(helmet());
 const PORT = process.env.PORT || 5000;
 
 // Configure proxy handling for deployment behind one trusted proxy.
@@ -22,6 +24,11 @@ app.set("trust proxy", 1);
 const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 120,
+  skip: (req) =>
+  req.path === "/health" ||
+  (process.env.NODE_ENV === "development" &&
+    process.env.LOAD_TEST_MODE === "true" &&
+    req.path === "/test-results"),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {

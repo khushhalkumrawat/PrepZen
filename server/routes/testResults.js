@@ -7,11 +7,29 @@ const router = express.Router();
 
 router.use(authenticateToken);
 
+// Prevent database operations when MongoDB is unavailable.
+router.use((req, res, next) => {
+  if (mongoose.connection.readyState !== 1) {
+    return res.status(503).json({
+      success: false,
+      message:
+        "We're temporarily unable to load your test data. Please try again in a moment.",
+    });
+  }
+
+  next();
+});
+
 function isNonNegativeInteger(value) {
   return Number.isSafeInteger(value) && value >= 0;
 }
 
 function validateTestResult(body) {
+
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return "Invalid request body.";
+  }
+
   const {
     testId,
     totalQuestions,
@@ -93,6 +111,13 @@ function validateTestResult(body) {
     ) {
       return "Invalid review marker.";
     }
+    if (
+      answer.answer !== null &&
+      typeof answer.answer !== "string" &&
+      (typeof answer.answer !== "number" || !Number.isFinite(answer.answer))
+    ) {
+      return "Invalid answer value.";
+    }
   }
   return null;
 }
@@ -103,7 +128,8 @@ router.post("/", async (req, res) => {
     if (mongoose.connection.readyState !== 1) {
       return res.status(503).json({
         success: false,
-        message: "Database unavailable",
+        message:
+          "We're temporarily unable to save your test result. Please try again in a moment.",
       });
     }
 
@@ -226,7 +252,8 @@ router.get("/:testId", async (req, res) => {
 
     return res.status(500).json({
       success: false,
-      message: "Failed to fetch results",
+      message:
+        "We're temporarily unable to fetch your test results. Please try again in a moment.",
     });
   }
 });
