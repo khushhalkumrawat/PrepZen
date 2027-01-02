@@ -7,6 +7,7 @@ import {
   RotateCcw,
   Target,
 } from "lucide-react";
+import { getToken } from "../services/auth";
 import { dppQuestions } from "../data/dppQuestions";
 import type { Question } from "../types/test";
 import {
@@ -48,42 +49,43 @@ export default function DailyPractice() {
         const serverProgress = await fetchDPPProgress();
         let restoredProgress = serverProgress;
 
-        // Migrate existing browser progress only if the account has no saved answers.
-        if (Object.keys(serverProgress.answered).length === 0) {
-          const oldSaved = localStorage.getItem(STORAGE_KEY);
+        // Migrate browser progress only for logged-in users.
+        if (getToken()) {
+          if (Object.keys(serverProgress.answered).length === 0) {
+            const oldSaved = localStorage.getItem(STORAGE_KEY);
 
-          if (oldSaved) {
-            try {
-              const oldProgress = JSON.parse(oldSaved) as DPPProgressData;
+            if (oldSaved) {
+              try {
+                const oldProgress = JSON.parse(oldSaved) as DPPProgressData;
 
-              if (
-                oldProgress.answered &&
-                typeof oldProgress.answered === "object"
-              ) {
-                restoredProgress = {
-                  answered: oldProgress.answered,
-                  correct: Array.isArray(oldProgress.correct)
-                    ? oldProgress.correct
-                    : [],
-                };
+                if (
+                  oldProgress.answered &&
+                  typeof oldProgress.answered === "object"
+                ) {
+                  restoredProgress = {
+                    answered: oldProgress.answered,
+                    correct: Array.isArray(oldProgress.correct)
+                      ? oldProgress.correct
+                      : [],
+                  };
 
-                await saveDPPProgress(restoredProgress);
-                localStorage.removeItem(STORAGE_KEY);
+                  await saveDPPProgress(restoredProgress);
+                  localStorage.removeItem(STORAGE_KEY);
 
-                if (mounted.current) {
-                  setNotice("Your previous DPP progress has been saved to your account.");
+                  if (mounted.current) {
+                    setNotice(
+                      "Your previous DPP progress has been saved to your account.",
+                    );
+                  }
                 }
-              } else {
-                localStorage.removeItem(STORAGE_KEY);
+              } catch {
+                console.error("Unable to migrate previous DPP progress.");
               }
-            } catch {
-              // Keep server progress if old browser data is invalid.
-              localStorage.removeItem(STORAGE_KEY);
             }
+          } else {
+            // Existing account progress takes priority.
+            localStorage.removeItem(STORAGE_KEY);
           }
-        } else {
-          // Account progress takes priority over browser-specific data.
-          localStorage.removeItem(STORAGE_KEY);
         }
 
         if (mounted.current) {
@@ -212,9 +214,9 @@ export default function DailyPractice() {
 
     try {
       // Queue reset after any pending answer saves.
-      saveQueue.current = saveQueue.current.catch(() => undefined).then(() =>
-        saveDPPProgress(emptyProgress),
-      );
+      saveQueue.current = saveQueue.current
+        .catch(() => undefined)
+        .then(() => saveDPPProgress(emptyProgress));
       await saveQueue.current;
       localStorage.removeItem(STORAGE_KEY);
 
@@ -240,7 +242,9 @@ export default function DailyPractice() {
     return (
       <section className="rounded-2xl border border-white/10 bg-[#0d1423] p-8 text-center">
         <Target className="mx-auto animate-pulse text-cyan-300" size={36} />
-        <p className="mt-4 text-slate-300">Loading your saved DPP progress...</p>
+        <p className="mt-4 text-slate-300">
+          Loading your saved DPP progress...
+        </p>
       </section>
     );
   }
@@ -288,7 +292,10 @@ export default function DailyPractice() {
 
       <section className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-[#0d1423] p-5 sm:flex-row">
         <div className="flex-1">
-          <label htmlFor="dpp-subject" className="mb-2 block text-sm text-slate-400">
+          <label
+            htmlFor="dpp-subject"
+            className="mb-2 block text-sm text-slate-400"
+          >
             Subject
           </label>
           <select
@@ -307,7 +314,10 @@ export default function DailyPractice() {
         </div>
 
         <div className="flex-1">
-          <label htmlFor="dpp-topic" className="mb-2 block text-sm text-slate-400">
+          <label
+            htmlFor="dpp-topic"
+            className="mb-2 block text-sm text-slate-400"
+          >
             Chapter / Topic
           </label>
           <select
@@ -329,7 +339,9 @@ export default function DailyPractice() {
       {!currentQuestion ? (
         <section className="rounded-2xl border border-white/10 bg-[#0d1423] p-8 text-center">
           <Target className="mx-auto text-cyan-300" size={36} />
-          <h2 className="mt-4 text-xl font-bold text-white">No questions found</h2>
+          <h2 className="mt-4 text-xl font-bold text-white">
+            No questions found
+          </h2>
           <p className="mt-2 text-slate-400">
             Try selecting a different subject or topic.
           </p>
@@ -379,10 +391,16 @@ export default function DailyPractice() {
                   </span>
                   <span>{option}</span>
                   {hasAnswered && isCorrectOption && (
-                    <CheckCircle2 className="ml-auto shrink-0 text-emerald-400" size={19} />
+                    <CheckCircle2
+                      className="ml-auto shrink-0 text-emerald-400"
+                      size={19}
+                    />
                   )}
                   {hasAnswered && isSelected && !isCorrectOption && (
-                    <CircleX className="ml-auto shrink-0 text-rose-400" size={19} />
+                    <CircleX
+                      className="ml-auto shrink-0 text-rose-400"
+                      size={19}
+                    />
                   )}
                 </button>
               );
@@ -393,12 +411,14 @@ export default function DailyPractice() {
             <div className="mt-6 rounded-xl border border-white/10 bg-slate-900/70 p-5">
               <p
                 className={`font-semibold ${
-                  progress.answered[currentQuestion.id] === currentQuestion.correctAnswer
+                  progress.answered[currentQuestion.id] ===
+                  currentQuestion.correctAnswer
                     ? "text-emerald-300"
                     : "text-rose-300"
                 }`}
               >
-                {progress.answered[currentQuestion.id] === currentQuestion.correctAnswer
+                {progress.answered[currentQuestion.id] ===
+                currentQuestion.correctAnswer
                   ? "Correct answer!"
                   : "Not quite. Review the explanation below."}
               </p>

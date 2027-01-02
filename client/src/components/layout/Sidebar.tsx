@@ -1,4 +1,4 @@
-import { GraduationCap, ChevronRight, X, Zap } from "lucide-react";
+﻿import { GraduationCap, ChevronRight, X, Zap } from "lucide-react";
 import { NavLink } from "react-router-dom";
 import { navigationItems } from "../../data/dashboard";
 
@@ -17,7 +17,6 @@ export default function Sidebar({ open, onClose }: SidebarProps) {
           className="fixed inset-0 z-40 bg-black/60 lg:hidden"
         />
       )}
-      ```
       <aside
         className={`fixed inset-y-0 left-0 z-50 flex w-[255px] flex-col border-r border-white/[0.07] bg-[#0b1120] transition-transform duration-200 ${
           open ? "translate-x-0" : "-translate-x-full"

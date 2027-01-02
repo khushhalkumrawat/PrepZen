@@ -1,4 +1,4 @@
-import { LogOut, Menu } from "lucide-react";
+import { LogOut, Menu, UserCircle } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { navigationItems } from "../../data/dashboard";
 import { getStudent, logout } from "../../services/auth";
@@ -27,7 +27,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
 
   function handleLogout() {
     logout();
-    navigate("/login", { replace: true });
+    navigate("/", { replace: true });
   }
 
   return (
@@ -55,29 +55,43 @@ export default function Header({ onMenuClick }: HeaderProps) {
           <span className="text-xs text-slate-400">JEE Main 2027</span>
         </div>
 
-        <div className="hidden text-right sm:block">
-          <p className="max-w-40 truncate text-sm font-medium text-white">
-            {student?.name ?? "Student"}
-          </p>
-          <p className="text-xs text-slate-500">Student account</p>
-        </div>
+        {student ? (
+          <>
+            <div className="hidden text-right sm:block">
+              <p className="max-w-40 truncate text-sm font-medium text-white">
+                {student.name}
+              </p>
+              <p className="text-xs text-slate-500">
+                {student.role === "admin" ? "Administrator" : "Student account"}
+              </p>
+            </div>
 
-        <div
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-indigo-400/30 bg-indigo-500/15 text-sm font-bold text-indigo-200"
-          title={student?.name ?? "Student"}
-        >
-          {initials}
-        </div>
+            <div
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-indigo-400/30 bg-indigo-500/15 text-sm font-bold text-indigo-200"
+              title={student.name}
+            >
+              {initials}
+            </div>
 
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 transition hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-300"
-          title="Log out"
-        >
-          <LogOut size={16} />
-          <span className="hidden md:inline">Logout</span>
-        </button>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-sm text-slate-300 transition hover:border-red-400/30 hover:bg-red-500/10 hover:text-red-300"
+            >
+              <LogOut size={16} />
+              <span className="hidden md:inline">Logout</span>
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={() => navigate("/login")}
+            className="flex items-center gap-2 rounded-lg bg-indigo-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-600"
+          >
+            <UserCircle size={17} />
+            Sign In
+          </button>
+        )}
       </div>
     </header>
   );
