@@ -17,6 +17,24 @@ interface AuthResponse {
 const API_URL = `${API_BASE_URL}/auth`;
 const TOKEN_KEY = "jee_compass_token";
 
+const VERIFICATION_CACHE_TIME = 30_000;
+
+let verificationCache: {
+  token: string;
+  student: Student;
+  verifiedAt: number;
+} | null = null;
+
+let verificationRequest: {
+  token: string;
+  promise: Promise<Student>;
+} | null = null;
+
+function clearVerificationCache() {
+  verificationCache = null;
+  verificationRequest = null;
+}
+
 export function getToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -35,6 +53,7 @@ export function getStudent(): Student | null {
 }
 
 export function logout(): void {
+  clearVerificationCache();
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem("jee_compass_student");
 }
@@ -70,7 +89,7 @@ async function authRequest(
   if (!response.ok || !data.success || !data.token || !data.student) {
     throw new Error(data.message || "Authentication failed.");
   }
-
+  clearVerificationCache();
   localStorage.setItem(TOKEN_KEY, data.token);
   localStorage.setItem("jee_compass_student", JSON.stringify(data.student));
 
@@ -92,42 +111,83 @@ export async function fetchCurrentStudent(): Promise<Student> {
   const token = getToken();
 
   if (!token) {
+    clearVerificationCache();
     throw new Error("Please log in to continue.");
   }
 
-  let response: Response;
-
-  try {
-    response = await fetch(`${API_URL}/me`, {
-      headers: {
-        Authorization: `Bearer ${token}`,
-      },
-    });
-  } catch {
-    throw new Error("Cannot connect to the server. Please try again.");
+  // Reuse recently verified session.
+  if (
+    verificationCache &&
+    verificationCache.token === token &&
+    Date.now() - verificationCache.verifiedAt < VERIFICATION_CACHE_TIME
+  ) {
+    return verificationCache.student;
   }
 
-  let data: {
-    success: boolean;
-    student?: Student;
-    message?: string;
-  };
-
-  try {
-    data = await response.json();
-  } catch {
-    throw new Error("The server returned an invalid response.");
+  // Reuse an ongoing verification request.
+  if (verificationRequest?.token === token) {
+    return verificationRequest.promise;
   }
 
-  if (!response.ok || !data.success || !data.student) {
-    if (response.status === 401) {
-      logout();
+  const request = (async (): Promise<Student> => {
+    let response: Response;
+
+    try {
+      response = await fetch(`${API_URL}/me`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+    } catch {
+      throw new Error("Cannot connect to the server. Please try again.");
     }
 
-    throw new Error(data.message || "Unable to verify your session.");
+    let data: {
+      success: boolean;
+      student?: Student;
+      message?: string;
+    };
+
+    try {
+      data = await response.json();
+    } catch {
+      throw new Error("The server returned an invalid response.");
+    }
+
+    if (!response.ok || !data.success || !data.student) {
+      if (response.status === 401 && getToken() === token) {
+        logout();
+      }
+
+      throw new Error(data.message || "Unable to verify your session.");
+    }
+
+    // Prevent an old request from restoring a logged-out session.
+    if (getToken() !== token) {
+      throw new Error("Your session has changed. Please try again.");
+    }
+
+    localStorage.setItem(
+      "jee_compass_student",
+      JSON.stringify(data.student),
+    );
+
+    verificationCache = {
+      token,
+      student: data.student,
+      verifiedAt: Date.now(),
+    };
+
+    return data.student;
+  })();
+
+  verificationRequest = { token, promise: request };
+
+  try {
+    return await request;
+  } finally {
+    if (verificationRequest?.promise === request) {
+      verificationRequest = null;
+    }
   }
-
-  localStorage.setItem("jee_compass_student", JSON.stringify(data.student));
-
-  return data.student;
 }

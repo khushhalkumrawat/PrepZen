@@ -12,11 +12,9 @@ import {
 import { analyzeTestResult } from "../utils/analysis";
 import { getTestHistory } from "../services/testResults";
 import type { TestResult } from "../types/test";
-import { updateMistakeTypes } from "../services/testResults";
 
 interface SavedTest extends TestResult {
   createdAt: string;
-  mistakeTypes?: Record<string, string>;
 }
 
 export default function PerformanceAnalysis() {
@@ -25,53 +23,12 @@ export default function PerformanceAnalysis() {
   const [results, setResults] = useState<SavedTest[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [mistakeTypes, setMistakeTypes] = useState<Record<string, string>>({});
-  const [savingMistakes, setSavingMistakes] = useState(false);
-  const [mistakeSaveError, setMistakeSaveError] = useState("");
-
-  // function :
-  const handleMistakeChange = async (questionId: number, value: string) => {
-    if (!latest) return;
-
-    const updatedMistakes = { ...mistakeTypes };
-
-    if (value) {
-      updatedMistakes[String(questionId)] = value;
-    } else {
-      delete updatedMistakes[String(questionId)];
-    }
-
-    setMistakeTypes(updatedMistakes);
-    setSavingMistakes(true);
-    setMistakeSaveError("");
-
-    try {
-      await updateMistakeTypes(latest.testId, updatedMistakes);
-    } catch (error) {
-      setMistakeSaveError(
-        error instanceof Error
-          ? error.message
-          : "Unable to save mistake classification.",
-      );
-    } finally {
-      setSavingMistakes(false);
-    }
-  };
 
   useEffect(() => {
     getTestHistory()
       .then((data) => {
         const savedResults: SavedTest[] = data.results ?? [];
         setResults(savedResults);
-
-        const sortedResults = [...savedResults].sort(
-          (a, b) =>
-            new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-        );
-
-        const latestTest = sortedResults[sortedResults.length - 1];
-
-        setMistakeTypes(latestTest?.mistakeTypes ?? {});
       })
       .catch(() => {
         setError("Unable to load performance data. Please try again.");
@@ -79,7 +36,7 @@ export default function PerformanceAnalysis() {
       .finally(() => setLoading(false));
   }, []);
 
-  const { analysis, latest, latestAnalysis, averageScore, scoreTrend } =
+  const { analysis , latestAnalysis, averageScore, scoreTrend } =
     useMemo(() => {
       const sortedResults = [...results].sort(
         (a, b) =>
@@ -140,7 +97,7 @@ export default function PerformanceAnalysis() {
             ...latest,
             answers: latest.answers.map((answer) => ({
               ...answer,
-              questionId: String(answer.questionId)
+              questionId: String(answer.questionId),
             })),
           })
         : null;
@@ -220,13 +177,6 @@ export default function PerformanceAnalysis() {
     latestAnalysis?.questionReviews.filter(
       (item) => item.userAnswer !== null && !item.isCorrect,
     ) ?? [];
-
-  const mistakeCategories = [
-    "Conceptual Error",
-    "Calculation Error",
-    "Careless Error",
-    "Guessed Answer",
-  ];
 
   const revisionTopics =
     analysis.weakTopics.length > 0
@@ -480,79 +430,6 @@ export default function PerformanceAnalysis() {
                 <p className="mt-1 text-sm text-emerald-300">
                   Correct answer: {String(item.question.correctAnswer)}
                 </p>
-
-                <div className="mt-4">
-                  <label
-                    htmlFor={`mistake-${item.question.id}`}
-                    className="mb-2 block text-sm font-medium text-slate-300"
-                  >
-                    Why did you get this question wrong?
-                  </label>
-
-                  <select
-                    id={`mistake-${item.question.id}`}
-                    value={mistakeTypes[item.question.id] ?? ""}
-                    onChange={(event) =>
-                      void handleMistakeChange(
-                        item.question.id,
-                        event.target.value,
-                      )
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-slate-900 p-3 text-sm text-white outline-none focus:border-cyan-400"
-                  >
-                    <option value="">Select the reason</option>
-
-                    {mistakeCategories.map((category) => (
-                      <option key={category} value={category}>
-                        {category}
-                      </option>
-                    ))}
-                  </select>
-
-                  <select
-                    id={`mistake-${item.question.id}`}
-                    value={mistakeTypes[item.question.id] ?? ""}
-                    onChange={(event) =>
-                      void handleMistakeChange(
-                        item.question.id,
-                        event.target.value,
-                      )
-                    }
-                    className="w-full rounded-xl border border-white/10 bg-slate-900 p-3 text-sm text-white outline-none focus:border-cyan-400"
-                  >
-                    {/* Keep your existing dropdown options here */}{" "}
-                  </select>
-
-                  {savingMistakes && (
-                    <p className="mt-2 text-xs text-cyan-300">
-                      Saving classification...
-                    </p>
-                  )}
-
-                  {mistakeSaveError && (
-                    <p className="mt-2 text-xs text-red-400">
-                      {mistakeSaveError}
-                    </p>
-                  )}
-                </div>
-
-                {mistakeTypes[item.question.id] && (
-                  <div className="mt-3 rounded-xl border border-cyan-400/20 bg-cyan-400/5 p-3">
-                    <p className="text-sm font-semibold text-cyan-300">
-                      Your revision action
-                    </p>
-
-                    <p className="mt-1 text-sm text-slate-300">
-                      {mistakeTypes[item.question.id] === "Conceptual Error"
-                        ? "Revise the underlying concept and solve 5 similar questions."
-                        : mistakeTypes[item.question.id] === "Calculation Error"
-                          ? "Practise the required calculations and verify each step."
-                          : mistakeTypes[item.question.id] === "Careless Error"
-                            ? "Practise reading questions carefully and checking your final answer."
-                            : "Revisit the topic and attempt similar questions without guessing."}
-                    </p>
-                  </div>
-                )}
 
                 <div className="mt-4 rounded-xl bg-slate-900 p-4">
                   <p className="text-xs font-semibold uppercase text-slate-400">

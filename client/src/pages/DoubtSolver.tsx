@@ -44,6 +44,7 @@ export default function DoubtSolver() {
   const [error, setError] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  const submitLockRef = useRef(false);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
@@ -54,7 +55,8 @@ export default function DoubtSolver() {
 
     const question = (prompt ?? input).trim();
 
-    if (!question || loading) return;
+    if (!question || loading || submitLockRef.current) return;
+    submitLockRef.current = true;
 
     const previousMessages = messages;
     const userMessage: ChatMessage = {
@@ -86,6 +88,7 @@ export default function DoubtSolver() {
           : "Something went wrong. Please try again.",
       );
     } finally {
+      submitLockRef.current = false;
       setLoading(false);
       inputRef.current?.focus();
     }

@@ -6,7 +6,6 @@ const testResultSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Student",
       required: true,
-      index: true,
     },
     testId: {
       type: String,
@@ -28,11 +27,6 @@ const testResultSchema = new mongoose.Schema(
         markedForReview: Boolean,
       },
     ],
-    mistakeTypes: {
-      type: Map,
-      of: String,
-      default: {},
-    },
   },
   { timestamps: true }
 );
@@ -45,6 +39,14 @@ testResultSchema.index(
       studentId: { $exists: true },
     },
   }
+);
+
+testResultSchema.index({ studentId: 1, createdAt: -1 });
+
+// Automatically delete mock test results after 24 hours.
+testResultSchema.index(
+  { createdAt: 1 },
+  { expireAfterSeconds: 86400 }
 );
 
 module.exports = mongoose.model("TestResult", testResultSchema);
