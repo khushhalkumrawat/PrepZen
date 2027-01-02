@@ -25,10 +25,10 @@ const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
   limit: 120,
   skip: (req) =>
-  req.path === "/health" ||
-  (process.env.NODE_ENV === "development" &&
-    process.env.LOAD_TEST_MODE === "true" &&
-    req.path === "/test-results"),
+    req.originalUrl.split("?")[0] === "/api/health" ||
+    (process.env.NODE_ENV === "development" &&
+      process.env.LOAD_TEST_MODE === "true" &&
+      req.originalUrl.split("?")[0] === "/api/test-results"),
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
