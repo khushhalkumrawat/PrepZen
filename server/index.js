@@ -10,7 +10,6 @@ const mongoose = require("mongoose");
 const testResultsRouter = require("./routes/testResults");
 const { router: authRouter, authenticateToken } = require("./routes/auth");
 const questionsRouter = require("./routes/questions");
-const dppProgressRouter = require("./routes/dppProgress");
 const studyActivityRoutes = require("./routes/studyActivity");
 
 const app = express();
@@ -92,8 +91,6 @@ app.use(express.json({ limit: "20kb" }));
 app.use("/api", apiLimiter);
 
 app.use("/api/test-results", testResultsRouter);
-
-app.use("/api/dpp-progress", dppProgressRouter);
 
 app.use("/api/auth", authLimiter, authRouter);
 
